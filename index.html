@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Nahid Private Master App v4.0</title>
+    
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;500;700&family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-storage.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+
+    <style>
+        /* CSS MASTER SYSTEM */
+        :root {
+            --primary: #0084ff;
+            --bg: #ffffff;
+            --text: #1c1e21;
+            --chat-bg-img: none;
+            --overlay: rgba(255, 255, 255, 0);
+            --p-font: 'Poppins', sans-serif;
+            --h-font: 'Hind Siliguri', sans-serif;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body { font-family: var(--h-font); margin: 0; overflow: hidden; background: var(--bg); color: var(--text); transition: 0.3s; height: 100vh; width: 100vw; }
+
+        /* --- NEW: ATTRACTIVE WELCOME SCREEN STYLES --- */
+        #welcome-screen {
+            position: fixed; inset: 0; background: linear-gradient(135deg, #00c6ff 0%, #0072ff 100%);
+            z-index: 20000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            color: white; font-family: var(--p-font); padding: 30px; text-align: center; overflow: hidden;
+        }
+        .welcome-logo {
+            width: 120px; height: 120px; background: white; border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            color: #0072ff; font-size: 60px; box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            margin-bottom: 30px; position: relative;
+        }
+        .welcome-logo::after {
+            content: ''; position: absolute; inset: -10px; border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.5); animation: pulse 2s infinite;
+        }
+        @keyframes pulse { 0% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+        
+        .welcome-title { font-size: 32px; font-weight: 700; margin-bottom: 10px; opacity: 0; }
+        .welcome-subtitle { font-size: 16px; font-weight: 400; opacity: 0; margin-bottom: 50px; line-height: 1.6; }
+        
+        .get-started-btn {
+            background: white; color: #0072ff; border: none; padding: 15px 40px;
+            border-radius: 30px; font-size: 18px; font-weight: 600; cursor: pointer;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15); opacity: 0; transition: 0.3s;
+        }
+        .get-started-btn:active { transform: scale(0.95); }
+        /* ------------------------------------------- */
+
+        /* Notification Bar */
+        #notif {
+            position: fixed; top: -60px; left: 0; width: 100%; height: 50px;
+            background: var(--primary); color: white; display: flex;
+            align-items: center; justify-content: center; z-index: 10000;
+            transition: 0.5s; font-weight: bold; box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+        }
+
+        /* Layout Structure */
+        .master-wrapper { display: flex; flex-direction: column; height: 100vh; position: relative; opacity: 0; }
+        
+        header { 
+            padding: 12px 15px; display: flex; justify-content: space-between; 
+            align-items: center; border-bottom: 1px solid rgba(0,0,0,0.1); background: var(--bg); z-index: 100;
+        }
+
+        #chat-flow {
+            flex: 1; overflow-y: auto; padding: 15px; display: flex; flex-direction: column;
+            background-image: var(--chat-bg-img); background-size: cover; background-position: center;
+            position: relative; transition: 0.5s;
+        }
+        #chat-flow::after { content: ""; position: absolute; inset: 0; background: var(--overlay); z-index: 0; pointer-events: none; }
+
+        /* Message Bubbles */
+        .msg { max-width: 80%; padding: 10px 14px; border-radius: 18px; margin: 5px 0; font-size: 15px; z-index: 1; position: relative; word-wrap: break-word; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .out { align-self: flex-end; background: var(--primary); color: white; border-bottom-right-radius: 4px; }
+        .in { align-self: flex-start; background: #e4e6eb; color: #000; border-bottom-left-radius: 4px; }
+        .img-msg { max-width: 220px; border-radius: 12px; margin: 5px 0; border: 2px solid var(--primary); cursor: pointer; }
+
+        /* Menu & UI Panels */
+        .menu-dropdown {
+            position: absolute; top: 55px; right: 10px; background: var(--bg);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15); border-radius: 12px;
+            display: none; flex-direction: column; width: 220px; z-index: 999; border: 1px solid #eee;
+        }
+        .menu-item { padding: 14px; border-bottom: 1px solid #f0f0f0; cursor: pointer; display: flex; align-items: center; gap: 10px; }
+        
+        #theme-panel {
+            position: fixed; bottom: -100%; left: 0; width: 100%; height: 75%;
+            background: var(--bg); z-index: 2000; transition: 0.5s cubic-bezier(0.1, 0.7, 0.1, 1);
+            border-top-left-radius: 30px; border-top-right-radius: 30px; padding: 25px; overflow-y: auto;
+        }
+        .theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 20px; }
+        .theme-circle { width: 100%; aspect-ratio: 1; border-radius: 50%; cursor: pointer; border: 3px solid transparent; }
+        .theme-circle:hover { border-color: #000; }
+
+        /* Footer Input */
+        footer { padding: 10px 15px; background: var(--bg); display: flex; align-items: center; gap: 12px; border-top: 1px solid #eee; }
+        #msg-input { flex: 1; border: none; background: #f0f2f5; padding: 12px 18px; border-radius: 25px; outline: none; font-size: 15px; }
+
+        /* Security Badge */
+        .lock-info { font-size: 11px; text-align: center; color: #31a24c; margin-bottom: 10px; }
+
+        /* Image View Modal */
+        #img-viewer { position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: none; align-items: center; justify-content: center; z-index: 11000; }
+        #img-viewer img { max-width: 95%; max-height: 85%; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+<div id="welcome-screen">
+    <div class="welcome-logo">
+        <i class="fa fa-paper-plane"></i>
+    </div>
+    <div class="welcome-title">মাস্টার মেসেঞ্জার</div>
+    <div class="welcome-subtitle">নাহিদের ব্যক্তিগত ও সুরক্ষিত চ্যাট অ্যাপ।<br>আপনার নিয়ম, আপনার চ্যাট।</div>
+    <button class="get-started-btn" onclick="startApp()">গেট স্টার্টেড <i class="fa fa-arrow-right"></i></button>
+</div>
+
+<div id="notif">Master Chat Initialized</div>
+
+<div class="master-wrapper" id="master-app">
+    <header>
+        <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="width: 40px; height: 40px; border-radius: 50%; background: var(--primary); display: flex; align-items: center; justify-content: center; color: white;">
+                <i class="fa fa-user"></i>
+            </div>
+            <div>
+                <b id="user-name">নাহিদ (Master)</b><br>
+                <small style="color: green;">● অনলাইন</small>
+            </div>
+        </div>
+        <div>
+            <i class="fa fa-ellipsis-v" style="font-size: 22px; cursor: pointer; padding: 5px;" onclick="toggleMenu()"></i>
+            <div class="menu-dropdown" id="main-menu">
+                <div class="menu-item" onclick="showThemes()"><i class="fa fa-palette"></i> ৫০টি কালার থিম</div>
+                <div class="menu-item" onclick="triggerBgUpload()"><i class="fa fa-image"></i> গ্যালারি ব্যাকগ্রাউন্ড</div>
+                <div class="menu-item" onclick="clearData()"><i class="fa fa-trash"></i> চ্যাট ক্লিয়ার করুন</div>
+                <div class="menu-item" onclick="location.reload()"><i class="fa fa-sync"></i> রিস্টার্ট অ্যাপ</div>
+            </div>
+        </div>
+    </header>
+
+    <div id="chat-flow">
+        <div class="lock-info"><i class="fa fa-lock"></i> এই চ্যাটটি আপনার নিয়ম অনুসারে এনক্রিপ্টেড</div>
+    </div>
+
+    <footer>
+        <label for="img-input"><i class="fa fa-plus-circle" style="font-size: 26px; color: var(--primary);"></i></label>
+        <input type="file" id="img-input" style="display: none;" accept="image/*" onchange="uploadImage(this)">
+        <input type="text" id="msg-input" placeholder="আপনার গোপন বার্তাটি লিখুন...">
+        <i class="fa fa-paper-plane" style="font-size: 24px; color: var(--primary);" onclick="sendText()"></i>
+    </footer>
+</div>
+
+<div id="theme-panel">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+        <h2>মাস্টার থিম ইঞ্জিন</h2>
+        <i class="fa fa-times-circle" style="font-size: 28px;" onclick="closeThemes()"></i>
+    </div>
+    <div class="theme-grid" id="theme-grid"></div>
+</div>
+
+<div id="img-viewer" onclick="this.style.display='none'"><img id="view-target"></div>
+<input type="file" id="bg-input" style="display: none;" accept="image/*" onchange="setCustomBg(this)">
+
+<script>
+    /* --- NEW: START APP & WELCOME ANIMATION --- */
+    function animateWelcome() {
+        gsap.from(".welcome-logo", { duration: 1.5, y: -100, opacity: 0, ease: "bounce.out" });
+        gsap.to(".welcome-title", { duration: 1, opacity: 1, delay: 0.5, y: 0, startAt: { y: 20 } });
+        gsap.to(".welcome-subtitle", { duration: 1, opacity: 1, delay: 0.8, y: 0, startAt: { y: 20 } });
+        gsap.to(".get-started-btn", { duration: 1, opacity: 1, delay: 1.2, scale: 1, startAt: { scale: 0.5 }, ease: "back.out" });
+    }
+
+    function startApp() {
+        playSound('tap');
+        gsap.to("#welcome-screen", { duration: 0.8, y: "-100%", ease: "power2.inOut", onComplete: () => {
+            document.getElementById('welcome-screen').style.display = 'none';
+        }});
+        gsap.to("#master-app", { duration: 1, opacity: 1, delay: 0.4 });
+    }
+    /* ------------------------------------------- */
+
+    /* 1. CONFIGURATION (আপনার ফায়ারবেস ডিটেইলস এখানে দিন) */
+    const firebaseConfig = {
+        apiKey: "YOUR_API_KEY",
+        databaseURL: "https://YOUR_PROJECT.firebaseio.com",
+        storageBucket: "YOUR_PROJECT.appspot.com",
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const storage = firebase.storage();
+    const CRYPTO_KEY = "Nahid_Master_Encryption_Key_2026";
+
+    /* 2. SECURITY ENGINE */
+    function encrypt(text) { return CryptoJS.AES.encrypt(text, CRYPTO_KEY).toString(); }
+    function decrypt(cipher) {
+        try { return CryptoJS.AES.decrypt(cipher, CRYPTO_KEY).toString(CryptoJS.enc.Utf8); }
+        catch(e) { return "মেসেজ পড়া যাচ্ছে না"; }
+    }
+
+    /* 3. SOUND ENGINE */
+    const playSound = (type) => {
+        const sounds = {
+            sent: 'https://www.soundjay.com/buttons/sounds/button-37.mp3',
+            receive: 'https://www.soundjay.com/buttons/sounds/button-09.mp3',
+            tap: 'https://www.soundjay.com/buttons/sounds/button-16.mp3'
+        };
+        const audio = new Audio(sounds[type]);
+        audio.play().catch(e => console.log("Sound play blocked by browser"));
+    };
+
+    /* 4. THEME ENGINE (50 Themes Generation) */
+    const colors = ["#0084ff", "#ff1e56", "#32CD32", "#FFD700", "#8A2BE2", "#FF4500", "#00CED1", "#FF69B4", "#4B0082", "#7FFF00", "#DC143C", "#00008B", "#20B2AA", "#FF8C00", "#9932CC", "#228B22", "#E9967A", "#8B4513", "#2F4F4F", "#00FF7F", "#4682B4", "#D2691E", "#9ACD32", "#6495ED", "#FF1493", "#00FA9A", "#B22222", "#5F9EA0", "#FF00FF", "#1E90FF", "#FF7F50", "#3CB371", "#A52A2A", "#6A5ACD", "#7B68EE", "#00FF00", "#008080", "#C71585", "#F4A460", "#BC8F8F", "#808000", "#DA70D6", "#48D1CC", "#B8860B", "#556B2F", "#FFB6C1", "#87CEEB", "#66CDAA", "#CD5C5C", "#000000"];
+    
+    const themeGrid = document.getElementById('theme-grid');
+    colors.forEach(c => {
+        const d = document.createElement('div');
+        d.className = 'theme-circle';
+        d.style.backgroundColor = c;
+        d.onclick = () => { playSound('tap'); applyTheme(c); };
+        themeGrid.appendChild(d);
+    });
+
+    function applyTheme(c) {
+        document.documentElement.style.setProperty('--primary', c);
+        localStorage.setItem('nahid-theme', c);
+        showNotif("নতুন থিম সেট করা হয়েছে!");
+    }
+
+    /* 5. CUSTOM BACKGROUND */
+    function triggerBgUpload() { playSound('tap'); document.getElementById('bg-input').click(); toggleMenu(); }
+    function setCustomBg(input) {
+        if(input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.documentElement.style.setProperty('--chat-bg-img', `url(${e.target.result})`);
+                document.documentElement.style.setProperty('--overlay', `rgba(0,0,0,0.3)`);
+                localStorage.setItem('nahid-bg', e.target.result);
+                showNotif("ব্যাকগ্রাউন্ড সেট করা হয়েছে!");
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    /* 6. MESSAGE SYSTEM */
+    function sendText() {
+        const input = document.getElementById('msg-input');
+        if(input.value.trim() !== "") {
+            db.ref('messages').push({
+                u: "Nahid",
+                m: encrypt(input.value),
+                t: 'text',
+                time: new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})
+            });
+            input.value = "";
+            playSound('sent');
+        }
+    }
+
+    function uploadImage(input) {
+        if(input.files && input.files[0]) {
+            showNotif("ছবি আপলোড হচ্ছে...");
+            const ref = storage.ref('chat/' + Date.now());
+            ref.put(input.files[0]).then(s => s.ref.getDownloadURL()).then(url => {
+                db.ref('messages').push({ u: "Nahid", m: url, t: 'img' });
+            });
+        }
+    }
+
+    /* 7. REALTIME LISTENER */
+    db.ref('messages').on('child_added', (snap) => {
+        const data = snap.val();
+        const flow = document.getElementById('chat-flow');
+        const div = document.createElement('div');
+        const isMe = data.u === "Nahid";
+        div.className = `msg ${isMe ? 'out' : 'in'}`;
+
+        if(data.t === 'text') {
+            div.innerText = decrypt(data.m);
+        } else {
+            const img = document.createElement('img');
+            img.src = data.m;
+            img.className = "img-msg";
+            img.onclick = () => {
+                playSound('tap');
+                document.getElementById('view-target').src = data.m;
+                document.getElementById('img-viewer').style.display = 'flex';
+            };
+            div.appendChild(img);
+        }
+
+        flow.appendChild(div);
+        flow.scrollTop = flow.scrollHeight;
+        if(!isMe && document.getElementById('welcome-screen').style.display === 'none') { 
+            showNotif("নতুন মেসেজ এসেছে!"); 
+            playSound('receive'); 
+        }
+        gsap.from(div, { duration: 0.4, y: 20, opacity: 0 });
+    });
+
+    /* 8. UI HELPERS */
+    function toggleMenu() {
+        playSound('tap');
+        const m = document.getElementById('main-menu');
+        m.style.display = (m.style.display === 'flex') ? 'none' : 'flex';
+    }
+    function showThemes() { playSound('tap'); document.getElementById('theme-panel').style.bottom = "0"; toggleMenu(); }
+    function closeThemes() { playSound('tap'); document.getElementById('theme-panel').style.bottom = "-100%"; }
+    function showNotif(txt) {
+        const n = document.getElementById('notif');
+        n.innerText = txt; n.style.top = "0";
+        setTimeout(() => n.style.top = "-60px", 3000);
+    }
+    function clearData() { playSound('tap'); if(confirm("সব চ্যাট কি মুছে ফেলবেন?")) { db.ref('messages').remove(); location.reload(); } }
+
+    /* INITIALIZATION */
+    window.onload = () => {
+        animateWelcome(); // Start Welcome Animation
+        const st = localStorage.getItem('nahid-theme'); if(st) applyTheme(st);
+        const sb = localStorage.getItem('nahid-bg'); if(sb) {
+            document.documentElement.style.setProperty('--chat-bg-img', `url(${sb})`);
+            document.documentElement.style.setProperty('--overlay', `rgba(0,0,0,0.3)`);
+        }
+    };
+</script>
+
+</body>
+</html>
